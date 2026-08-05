@@ -229,8 +229,14 @@ struct SpawnAgentArgs {
     message: Option<String>,
     items: Option<Vec<UserInput>>,
     agent_type: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_non_empty_string_option")]
     model: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_non_empty_reasoning_effort_option"
+    )]
     reasoning_effort: Option<ReasoningEffort>,
+    #[serde(default, deserialize_with = "deserialize_non_empty_string_option")]
     service_tier: Option<String>,
     #[serde(default)]
     fork_context: bool,

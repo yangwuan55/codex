@@ -23,6 +23,8 @@ use codex_protocol::protocol::MultiAgentVersion;
 use codex_protocol::protocol::SessionSource;
 use codex_protocol::protocol::SubAgentSource;
 use codex_protocol::user_input::UserInput;
+use serde::Deserialize;
+use serde::Deserializer;
 use serde::Serialize;
 use serde_json::Value as JsonValue;
 
@@ -139,6 +141,18 @@ pub(crate) fn parse_collab_input(
     items: Option<Vec<UserInput>>,
 ) -> Result<Vec<UserInput>, FunctionCallError> {
     match (message, items) {
+        (Some(message), Some(items)) if items.is_empty() => {
+            if message.trim().is_empty() {
+                return Err(FunctionCallError::RespondToModel(
+                    "Empty message can't be sent to an agent".to_string(),
+                ));
+            }
+            Ok(vec![UserInput::Text {
+                text: message,
+                text_elements: Vec::new(),
+            }])
+        }
+        (Some(message), Some(items)) if message.trim().is_empty() => Ok(items),
         (Some(_), Some(_)) => Err(FunctionCallError::RespondToModel(
             "Provide either message or items, but not both".to_string(),
         )),
@@ -165,6 +179,27 @@ pub(crate) fn parse_collab_input(
             Ok(items)
         }
     }
+}
+
+pub(crate) fn deserialize_non_empty_string_option<'de, D>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Ok(Option::<String>::deserialize(deserializer)?.filter(|value| !value.trim().is_empty()))
+}
+
+pub(crate) fn deserialize_non_empty_reasoning_effort_option<'de, D>(
+    deserializer: D,
+) -> Result<Option<ReasoningEffort>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer)?
+        .filter(|value| !value.trim().is_empty())
+        .map(|value| value.parse().map_err(serde::de::Error::custom))
+        .transpose()
 }
 
 /// Builds the base config snapshot for a newly spawned sub-agent.

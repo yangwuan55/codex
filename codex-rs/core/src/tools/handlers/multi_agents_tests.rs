@@ -253,6 +253,87 @@ async fn spawn_agent_rejects_when_message_and_items_are_both_set() {
 }
 
 #[tokio::test]
+async fn spawn_agent_ignores_empty_items_when_message_is_set() {
+    let (mut session, turn) = make_session_and_context().await;
+    let manager = thread_manager();
+    session.services.agent_control = manager.agent_control();
+    let invocation = invocation(
+        Arc::new(session),
+        Arc::new(turn),
+        "spawn_agent",
+        function_payload(json!({
+            "message": "inspect this repo",
+            "items": []
+        })),
+    );
+
+    let output = SpawnAgentHandler::default()
+        .handle(invocation)
+        .await
+        .expect("empty items should be ignored when message is set");
+    let (content, success) = expect_text_output(output);
+    let result: serde_json::Value =
+        serde_json::from_str(&content).expect("spawn_agent result should be json");
+    assert!(result["agent_id"].is_string());
+    assert_eq!(success, Some(true));
+}
+
+#[tokio::test]
+async fn spawn_agent_ignores_empty_message_when_items_are_set() {
+    let (mut session, turn) = make_session_and_context().await;
+    let manager = thread_manager();
+    session.services.agent_control = manager.agent_control();
+    let invocation = invocation(
+        Arc::new(session),
+        Arc::new(turn),
+        "spawn_agent",
+        function_payload(json!({
+            "message": "",
+            "items": [{"type": "text", "text": "inspect this repo"}]
+        })),
+    );
+
+    let output = SpawnAgentHandler::default()
+        .handle(invocation)
+        .await
+        .expect("empty message should be ignored when items are set");
+    let (content, success) = expect_text_output(output);
+    let result: serde_json::Value =
+        serde_json::from_str(&content).expect("spawn_agent result should be json");
+    assert!(result["agent_id"].is_string());
+    assert_eq!(success, Some(true));
+}
+
+#[tokio::test]
+async fn spawn_agent_ignores_empty_serialized_optional_overrides() {
+    let (mut session, turn) = make_session_and_context().await;
+    let manager = thread_manager();
+    session.services.agent_control = manager.agent_control();
+    let invocation = invocation(
+        Arc::new(session),
+        Arc::new(turn),
+        "spawn_agent",
+        function_payload(json!({
+            "message": "inspect this repo",
+            "items": [],
+            "model": "",
+            "reasoning_effort": "",
+            "service_tier": ""
+        })),
+    );
+
+    let output = SpawnAgentHandler::default()
+        .handle(invocation)
+        .await
+        .expect("empty optional overrides should behave like omitted fields");
+    let (content, success) = expect_text_output(output);
+    let result: serde_json::Value =
+        serde_json::from_str(&content).expect("spawn_agent result should be json");
+    assert!(result["agent_id"].is_string());
+    assert_eq!(success, Some(true));
+}
+
+#[tokio::test]
 async fn spawn_agent_uses_explorer_role_and_preserves_approval_policy() {
     #[derive(Debug, Deserialize)]
     struct SpawnAgentResult {
